@@ -2,6 +2,6 @@
 
 name: reqstool-java-annotations
 title: Reqstool Java Annotations
-version: 1.0.0
+version: ~
 nav:
   - modules/ROOT/nav.adoc

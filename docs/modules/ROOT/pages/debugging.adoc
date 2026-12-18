@@ -1,3 +1,4 @@
+:page-aliases: 1.0.0@ROOT:debugging.adoc
 == Debugging
 
 For debugging info of Annotations Processor `-Dmaven.compiler.showWarnings=true` or add `showWarning = true` to maven-compiler-plugin configuration:
