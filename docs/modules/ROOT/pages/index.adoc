@@ -1,4 +1,5 @@
 = reqstool Java Annotations
+:page-aliases: 1.0.0@ROOT:index.adoc
 
 This provides Java annotations and processing of annotated code.
 

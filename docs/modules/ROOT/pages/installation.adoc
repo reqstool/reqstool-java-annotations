@@ -1,3 +1,4 @@
+:page-aliases: 1.0.0@ROOT:installation.adoc
 == Installation
 
 To add dependency using Maven, add the following to your `pom.xml`:
