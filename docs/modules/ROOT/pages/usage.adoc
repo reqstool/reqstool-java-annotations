@@ -65,8 +65,8 @@ They do not appear in your class files.
 [[generated-files]]
 == Generated files
 
-The annotation processor writes one `annotations.yml` per source set when you compile.
-It collects `@Requirements` from main code and `@SVCs` from test code.
+When you compile, the annotation processor writes an `annotations.yml` for each source set that contains a reqstool annotation: `@Requirements` in main code, `@SVCs` in test code.
+A source set without one gets no file.
 Keep each annotation in its own source set: a source set that contains both fails to compile, because both processors write the same file.
 
 [cols="1,2,2",options="header"]
