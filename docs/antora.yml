@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/asciidoctor/asciidoctor-intellij-plugin/main/src/main/resources/jsonSchemas/antoraComponentSchema.json
 
 name: reqstool-java-annotations
-title: Reqstool Java Annotations
+title: reqstool Java annotations
 version: ~
 nav:
   - modules/ROOT/nav.adoc

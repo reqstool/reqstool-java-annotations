@@ -1,14 +1,86 @@
-:page-aliases: 1.0.0@ROOT:installation.adoc
-== Installation
+= Installation
+:description: Add the reqstool Java annotations and the annotation processor to a Maven or Gradle project.
 
-To add dependency using Maven, add the following to your `pom.xml`:
+Add reqstool-java-annotations to your build twice: as a dependency, which provides `@Requirements` and `@SVCs`, and as an annotation processor, which writes `annotations.yml`.
+The xref:reqstool-java-maven-plugin::index.adoc[Maven plugin] and the xref:reqstool-java-gradle-plugin::index.adoc[Gradle plugin] build on this setup.
 
+== Maven
+
+Add the dependency and list the processor in `annotationProcessorPaths` of the compiler plugin:
+
+.pom.xml
 [source,xml]
 ----
-<dependency>
-	<groupId>io.github.reqstool</groupId>
-	<artifactId>reqstool-java-annotations</artifactId>
-	<version>1.0.0</version>
-</dependency>
+<dependencies>
+    <dependency>
+        <groupId>io.github.reqstool</groupId>
+        <artifactId>reqstool-java-annotations</artifactId>
+        <version>VERSION</version>
+    </dependency>
+</dependencies>
+
+<build>
+    <plugins>
+        <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-compiler-plugin</artifactId>
+            <version>3.16.0</version>
+            <configuration>
+                <annotationProcessorPaths>
+                    <path>
+                        <groupId>io.github.reqstool</groupId>
+                        <artifactId>reqstool-java-annotations</artifactId>
+                        <version>VERSION</version>
+                    </path>
+                </annotationProcessorPaths>
+            </configuration>
+        </plugin>
+    </plugins>
+</build>
 ----
 
+Replace `VERSION` with the latest release: image:https://img.shields.io/maven-central/v/io.github.reqstool/reqstool-java-annotations[Maven Central,link=https://central.sonatype.com/artifact/io.github.reqstool/reqstool-java-annotations]
+
+The `annotationProcessorPaths` entry is required.
+JDK 23 and later no longer run processors that are only on the classpath.
+Without the entry, the build succeeds and writes no `annotations.yml`.
+The entry applies to both main and test compilation.
+
+== Gradle
+
+Add the dependency and the processor to the main and test source sets:
+
+.build.gradle
+[source,groovy]
+----
+dependencies {
+    implementation 'io.github.reqstool:reqstool-java-annotations:VERSION'
+    annotationProcessor 'io.github.reqstool:reqstool-java-annotations:VERSION'
+    testImplementation 'io.github.reqstool:reqstool-java-annotations:VERSION'
+    testAnnotationProcessor 'io.github.reqstool:reqstool-java-annotations:VERSION'
+}
+----
+
+Replace `VERSION` with the latest release: image:https://img.shields.io/maven-central/v/io.github.reqstool/reqstool-java-annotations[Maven Central,link=https://central.sonatype.com/artifact/io.github.reqstool/reqstool-java-annotations]
+
+Gradle never runs processors from the compile classpath, so `implementation` alone writes no `annotations.yml`.
+Add the same two configurations to every other source set that contains annotations, for example `integrationTestImplementation` and `integrationTestAnnotationProcessor`.
+
+== Check the setup
+
+Compile and look for the generated files:
+
+[source,bash]
+----
+mvn test-compile
+find target -name annotations.yml
+----
+
+[source,bash]
+----
+./gradlew compileJava compileTestJava
+find build -name annotations.yml
+----
+
+Each source set that contains annotations produces one file.
+See xref:usage.adoc#generated-files[Generated files] for the paths.

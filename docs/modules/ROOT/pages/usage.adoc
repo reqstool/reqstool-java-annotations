@@ -1,40 +1,97 @@
-:page-aliases: 1.0.0@ROOT:usage.adoc
-== Usage
+= Usage
+:description: Annotate Java code with @Requirements and tests with @SVCs, and find the annotations.yml files the processor writes.
 
-=== Annotations
+== Annotate code
 
-The annotations available to use are `@Requirements` and `@SVCs`.
+Put `@Requirements` on the code that implements a requirement.
+It accepts types, methods and fields.
 
-Example usage of `@Requirements` annotations:
+.Greeter.java
+[source,java]
+----
+package com.example;
 
-- Single argument
+import io.github.reqstool.annotations.Requirements;
+
+public class Greeter {
+
+    @Requirements("REQ_001")
+    public String hello() {
+        return "hello";
+    }
+}
+----
+
+A value is a requirement ID from your dataset.
+Pass several IDs in braces.
+Prefix an ID with a URN, as in `ext-001:REQ_100`, to refer to a requirement in another dataset:
 
 [source,java]
 ----
-@Requirements("REQ_020")
-public void someMethod() {
-		System.out.println("Some Method");
-	}
+@Requirements({"REQ_002", "ext-001:REQ_100"})
+public String goodbye() {
+    return "goodbye";
+}
 ----
 
-- Multiple arguments
+== Annotate tests
 
+Put `@SVCs` on the test that verifies a software verification case (SVC).
+It accepts types and methods.
+
+.GreeterTest.java
 [source,java]
 ----
-@Requirements({ "REQ_010", "ext-001:REQ_100" })
-public void otherMethod() {
-		System.out.println("Other Method");
-	}
+package com.example;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import io.github.reqstool.annotations.SVCs;
+import org.junit.jupiter.api.Test;
+
+class GreeterTest {
+
+    @Test
+    @SVCs("SVC_001")
+    void helloReturnsHello() {
+        assertEquals("hello", new Greeter().hello());
+    }
+}
 ----
 
-The same structure is used for `@SVCs` annotations.
+Both annotations are discarded after compilation.
+They do not appear in your class files.
 
-=== Processors
+[[generated-files]]
+== Generated files
 
-Collects annotations data, formats it and generates yaml files containing all annotations, one file for `@Requirements` and one file for `@SVCs`.
+When you compile, the annotation processor writes an `annotations.yml` for each source set that contains a reqstool annotation: `@Requirements` in main code, `@SVCs` in test code.
+A source set without one gets no file.
+Keep each annotation in its own source set: a source set that contains both fails to compile, because both processors write the same file.
 
-Processors save the YAML files as `annotations.yml`.
+[cols="1,2,2",options="header"]
+|===
+|Source set |Maven |Gradle
 
-YAML file containing `@Requirements` annotations is generated in `/target/generated-sources/annotations/resources`
+|`main`
+|`target/generated-sources/annotations/resources/annotations.yml`
+|`build/generated/sources/annotationProcessor/java/main/resources/annotations.yml`
 
-YAML file containing `@SVCs` annotations is generated in `/target/generated-test-sources/test-annotations/resources`
+|`test`
+|`target/generated-test-sources/test-annotations/resources/annotations.yml`
+|`build/generated/sources/annotationProcessor/java/test/resources/annotations.yml`
+|===
+
+For the code above, the `main` file contains:
+
+.annotations.yml
+[source,yaml]
+----
+requirement_annotations:
+  implementations:
+    REQ_001:
+      - elementKind: "METHOD"
+        fullyQualifiedName: "com.example.Greeter.hello"
+----
+
+The xref:reqstool-java-maven-plugin::index.adoc[Maven plugin] and the xref:reqstool-java-gradle-plugin::index.adoc[Gradle plugin] combine these files into one `annotations.yml` and package it with your dataset and test results.

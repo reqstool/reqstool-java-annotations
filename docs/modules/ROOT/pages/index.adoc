@@ -1,15 +1,16 @@
-= reqstool Java Annotations
-:page-aliases: 1.0.0@ROOT:index.adoc
+= reqstool Java annotations
+:description: Java annotations and an annotation processor that link your code and tests to reqstool requirements and SVCs.
 
-This provides Java annotations and processing of annotated code.
+reqstool-java-annotations provides the `@Requirements` and `@SVCs` annotations and an annotation processor that writes them to an `annotations.yml` file when you compile.
+The xref:reqstool-java-maven-plugin::index.adoc[Maven plugin] and the xref:reqstool-java-gradle-plugin::index.adoc[Gradle plugin] collect that file into a reqstool artifact, and the xref:reqstool-client::index.adoc[reqstool CLI] reads it.
 
-Enables the usage of `@Requirements` and `@SVCs` annotations and processors to collect, format and write annotations data to yaml files.
+== Prerequisites
 
-== Related components
+* JDK 25 or later
+* Maven 3.9 or later, or Gradle 9.1 or later
 
-* xref:reqstool-java-maven-plugin::index.adoc[Maven Plugin] -- packages annotations into a reqstool artifact during Maven builds
-* xref:reqstool-java-gradle-plugin::index.adoc[Gradle Plugin] -- packages annotations into a reqstool artifact during Gradle builds
+== Next steps
 
-== License
-
-MIT License.
+* xref:installation.adoc[Install] the dependency and the annotation processor.
+* xref:usage.adoc[Annotate] your code and tests.
+* New to reqstool? Start with xref:reqstool::getting-started.adoc[Getting started].
