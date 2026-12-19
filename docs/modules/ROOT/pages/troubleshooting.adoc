@@ -12,7 +12,11 @@ Processing annotations: [io.github.reqstool.annotations.Requirements]
 Writing Requirements Annotations data to: .../annotations.yml
 ----
 
-If they are missing, the processor did not run.
+The annotation in the first line depends on the source set.
+A test source set that contains only `@SVCs` prints `[io.github.reqstool.annotations.SVCs]`.
+The second line reads "Requirements Annotations" for both annotations.
+
+If the lines are missing for a source set that contains annotations, the processor did not run.
 Check the setup in xref:installation.adoc[Installation].
 
 == The combined annotations.yml is empty
@@ -25,3 +29,10 @@ JDK 23 and later do not run processors found only on the classpath.
 
 The Gradle plugin task `assembleRequirements` fails with a message that the `requirementsAnnotationsFile` property specifies a file that doesn't exist.
 Either `annotationProcessor` is missing from your dependencies, or the main source set contains no `@Requirements` annotation.
+
+== Compilation fails with "Attempt to reopen a file"
+
+The build fails with `Exporting @Requirements mapping to JSON failed:javax.annotation.processing.FilerException: Attempt to reopen a file for path .../annotations.yml`.
+One source set contains both `@Requirements` and `@SVCs`.
+Both processors write the same `annotations.yml`, and the second write fails.
+Keep `@Requirements` in main code and `@SVCs` in test code.
