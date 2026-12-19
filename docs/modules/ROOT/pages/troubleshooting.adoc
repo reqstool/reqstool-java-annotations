@@ -1,0 +1,27 @@
+= Troubleshooting
+:page-aliases: debugging.adoc
+:description: Find out why the reqstool annotation processor writes no annotations.yml or an empty one.
+
+== Check that the processor runs
+
+Compile your project and look for these lines in the output:
+
+[source,text]
+----
+Processing annotations: [io.github.reqstool.annotations.Requirements]
+Writing Requirements Annotations data to: .../annotations.yml
+----
+
+If they are missing, the processor did not run.
+Check the setup in xref:installation.adoc[Installation].
+
+== The combined annotations.yml is empty
+
+The Maven build succeeds and the combined file contains `requirement_annotations: {}`.
+The `annotationProcessorPaths` entry is missing from `maven-compiler-plugin`.
+JDK 23 and later do not run processors found only on the classpath.
+
+== Gradle fails because an annotations.yml does not exist
+
+The Gradle plugin task `assembleRequirements` fails with a message that the `requirementsAnnotationsFile` property specifies a file that doesn't exist.
+Either `annotationProcessor` is missing from your dependencies, or the main source set contains no `@Requirements` annotation.
