@@ -6,7 +6,9 @@ import java.io.IOException;
 import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.io.Writer;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -22,7 +24,10 @@ import javax.lang.model.element.TypeElement;
 import javax.tools.Diagnostic;
 import javax.tools.FileObject;
 import javax.tools.StandardLocation;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
+import com.fasterxml.jackson.annotation.JsonUnwrapped;
+import com.sun.source.util.Trees;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
@@ -51,7 +56,21 @@ public abstract class AbstractAnnotationsProcessor extends AbstractProcessor {
 	private AnnotationTypes annotationTypes;
 
 	@JsonPropertyOrder(alphabetic = true)
-	private Map<String, List<AnnotationInfo>> annotationLocations;
+	private Map<String, List<Location>> annotationLocations;
+
+	private static final String SOURCE_BASE_URL = "reqstool.sourceBaseUrl";
+
+	private static final String SOURCE_ROOT = "reqstool.sourceRoot";
+
+	private record Location(@JsonUnwrapped AnnotationInfo info,
+			@JsonInclude(JsonInclude.Include.NON_NULL) String sourceLink) {
+	}
+
+	private Trees trees;
+
+	private URI sourceBase;
+
+	private Path sourceRoot;
 
 	protected AbstractAnnotationsProcessor(AnnotationTypes requirementsAnnotationType) {
 		this.annotationTypes = requirementsAnnotationType;
@@ -61,6 +80,64 @@ public abstract class AbstractAnnotationsProcessor extends AbstractProcessor {
 	public synchronized void init(ProcessingEnvironment processingEnv) {
 		super.init(processingEnv);
 		annotationLocations = new HashMap<>();
+		var options = processingEnv.getOptions();
+		if (options.containsKey(SOURCE_BASE_URL)) {
+			try {
+				String base = options.get(SOURCE_BASE_URL);
+				if (base == null || base.isBlank()) {
+					throw new IllegalArgumentException("Missing source base URL");
+				}
+				sourceBase = URI.create(base.endsWith("/") ? base : base + "/");
+				String scheme = sourceBase.getScheme();
+				if (sourceBase.getHost() == null || sourceBase.getRawQuery() != null
+						|| sourceBase.getRawFragment() != null || sourceBase.getUserInfo() != null
+						|| !("https".equalsIgnoreCase(scheme) || "http".equalsIgnoreCase(scheme))) {
+					throw new IllegalArgumentException(
+							"Expected an HTTP(S) URL without credentials, query or fragment");
+				}
+				String root = options.getOrDefault(SOURCE_ROOT, "");
+				if (root == null) {
+					throw new IllegalArgumentException("Missing source root");
+				}
+				sourceRoot = Path.of(root).toAbsolutePath().normalize();
+				trees = Trees.instance(processingEnv);
+			}
+			catch (IllegalArgumentException ex) {
+				processingEnv.getMessager()
+					.printMessage(Diagnostic.Kind.ERROR, "Cannot configure source links: " + ex.getMessage());
+			}
+		}
+	}
+
+	@Override
+	public Set<String> getSupportedOptions() {
+		return Set.of(SOURCE_BASE_URL, SOURCE_ROOT);
+	}
+
+	private String sourceLink(Element element) {
+		if (trees == null) {
+			return null;
+		}
+		var path = trees.getPath(element);
+		if (path == null) {
+			return null;
+		}
+		var unit = path.getCompilationUnit();
+		var uri = unit.getSourceFile().toUri();
+		long position = trees.getSourcePositions().getStartPosition(unit, path.getLeaf());
+		if (!"file".equals(uri.getScheme()) || position == Diagnostic.NOPOS || unit.getLineMap() == null) {
+			return null;
+		}
+		Path file = Path.of(uri).normalize();
+		if (!file.startsWith(sourceRoot)) {
+			return null;
+		}
+		// Use URI escaping for spaces and non-ASCII names, never a local absolute path.
+		URI relative = sourceRoot.toUri().relativize(file.toUri());
+		if (relative.isAbsolute()) {
+			return null;
+		}
+		return sourceBase.resolve(relative).toASCIIString() + "#L" + unit.getLineMap().getLineNumber(position);
 	}
 
 	@Override
@@ -86,16 +163,17 @@ public abstract class AbstractAnnotationsProcessor extends AbstractProcessor {
 
 				var annotationInfo = new AnnotationInfo(element.getEnclosingElement() + "." + element.getSimpleName(),
 						element.getKind());
+				var location = new Location(annotationInfo, sourceLink(element));
 
 				// for each requirement id that this element has
 				for (String requirementId : this.getAnnotationStrings(element)) {
 
 					// get existing annotations for this requirement id
-					List<AnnotationInfo> values = annotationLocations.get(requirementId);
+					List<Location> values = annotationLocations.get(requirementId);
 
 					// create list, if no existing annotations for this requirement id
 					values = (values == null ? new ArrayList<>() : values);
-					values.add(annotationInfo);
+					values.add(location);
 
 					// add details about element for this requirement id to result
 					annotationLocations.put(requirementId, values);
