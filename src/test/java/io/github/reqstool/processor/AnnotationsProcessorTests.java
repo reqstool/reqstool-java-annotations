@@ -2,6 +2,8 @@
 package io.github.reqstool.processor;
 
 import static org.hamcrest.CoreMatchers.is;
+import static org.hamcrest.CoreMatchers.containsString;
+import static org.hamcrest.CoreMatchers.not;
 import static org.hamcrest.MatcherAssert.assertThat;
 import io.github.reqstool.annotations.SVCs;
 import java.io.File;
@@ -9,6 +11,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.List;
 import javax.annotation.processing.AbstractProcessor;
 import javax.tools.Diagnostic;
 import javax.tools.DiagnosticCollector;
@@ -18,14 +21,7 @@ import javax.tools.ToolProvider;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/**
- * Test custom AnnotationsProcessorTests
- *
- * Currently, it just checks that the processor does not fail during compile. The current
- * test does not check the content of the generated file etc. Nir is it able to test the
- * actual maven build cycle.
- *
- */
+/** Compile annotated sources and check the generated YAML. */
 class AnnotationsProcessorTests {
 
 	@TempDir
@@ -52,6 +48,50 @@ class AnnotationsProcessorTests {
 		String generatedFilePath = "/resources/annotations.yml";
 
 		testAnnotationsProcessor(new SVCsProcessor(), javaFileResourceName, ymlFileResourceName, generatedFilePath);
+	}
+
+	@Test
+	@SVCs("SVC_ANNOTATIONS_003")
+	void linksImplementationLocationsRelativeToTheSourceRoot() throws IOException {
+		String yaml = compileWithLinks(new RequirementsProcessor(), "RequirementsExample.java", tempDir);
+		String base = "https://example.org/repo/blob/v1/source%20files/RequirementsExample.java#L";
+		assertThat(yaml, containsString("sourceLink: \"" + base + "6\""));
+		assertThat(yaml, containsString("sourceLink: \"" + base + "9\""));
+		assertThat(yaml, containsString("sourceLink: \"" + base + "12\""));
+		assertThat(yaml, not(containsString(tempDir.toString())));
+	}
+
+	@Test
+	@SVCs("SVC_ANNOTATIONS_003")
+	void linksTestMethods() throws IOException {
+		String yaml = compileWithLinks(new SVCsProcessor(), "SVCsExample.java", tempDir);
+		assertThat(yaml,
+				containsString("sourceLink: \"https://example.org/repo/blob/v1/source%20files/SVCsExample.java#L9\""));
+	}
+
+	@Test
+	void doesNotLinkFilesOutsideTheSourceRoot() throws IOException {
+		String yaml = compileWithLinks(new SVCsProcessor(), "SVCsExample.java",
+				Files.createDirectory(tempDir.resolve("other")));
+		assertThat(yaml, not(containsString("sourceLink")));
+		assertThat(yaml, containsString("SVCsExample.someMethod"));
+	}
+
+	private String compileWithLinks(AbstractProcessor processor, String fileName, Path sourceRoot) throws IOException {
+		Path source = Files.createDirectory(tempDir.resolve("source files")).resolve(fileName);
+		try (var input = getClass().getResourceAsStream("/java/" + fileName)) {
+			Files.copy(input, source);
+		}
+		var compiler = ToolProvider.getSystemJavaCompiler();
+		try (var files = compiler.getStandardFileManager(null, null, null)) {
+			files.setLocationFromPaths(StandardLocation.SOURCE_OUTPUT, List.of(tempDir));
+			var options = List.of("-proc:only", "-Areqstool.sourceBaseUrl=https://example.org/repo/blob/v1",
+					"-Areqstool.sourceRoot=" + sourceRoot);
+			var task = compiler.getTask(null, files, null, options, null, files.getJavaFileObjects(source));
+			task.setProcessors(List.of(processor));
+			assertThat(task.call(), is(true));
+		}
+		return Files.readString(tempDir.resolve("resources/annotations.yml"));
 	}
 
 	private void testAnnotationsProcessor(AbstractAnnotationsProcessor aap, String javaFileResourceName,

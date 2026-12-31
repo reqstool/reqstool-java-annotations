@@ -95,3 +95,28 @@ requirement_annotations:
 ----
 
 The xref:reqstool-java-maven-plugin::index.adoc[Maven plugin] and the xref:reqstool-java-gradle-plugin::index.adoc[Gradle plugin] combine these files into one `annotations.yml` and package it with your dataset and test results.
+
+== Link annotations to source code
+
+To add a `sourceLink` to each implementation or test location, pass these annotation processor options to `javac`:
+
+[source,shell]
+----
+-Areqstool.sourceBaseUrl=https://github.com/example/project/blob/v1.0.0/
+-Areqstool.sourceRoot=/path/to/project
+----
+
+Set the base URL to the file view at the revision you are compiling.
+The source root is the local directory corresponding to that URL.
+It defaults to the compiler's working directory. For a multi-module build, use the checkout root for every module.
+
+For example, if the annotation starts on line 12, the location includes:
+
+[source,yaml]
+----
+sourceLink: "https://github.com/example/project/blob/v1.0.0/src/main/java/com/example/Greeter.java#L12"
+----
+
+Without a base URL, the YAML is unchanged.
+Files outside the source root and elements without a file or a line number have no link.
+The processor records test locations, not pass or fail results. Those come from the test runner.
